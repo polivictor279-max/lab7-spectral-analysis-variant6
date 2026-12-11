@@ -57,7 +57,7 @@ def fft_recursive(x: np.ndarray) -> np.ndarray:
     if (N & (N-1) != 0) or N == 0:
         raise ValueError("Довжина масиву має бути степенем двійки!")
 
-    #Реалізувано базовий випадок та рекурсивне розбиття на парні і непарні елементи
+    #Реалізовано базовий випадок та рекурсивне розбиття на парні і непарні елементи
     if N <= 1:
         return x.astype(np.complex128)
     
@@ -70,7 +70,7 @@ def fft_recursive(x: np.ndarray) -> np.ndarray:
 
 
 def calc_rmse(y_true: np.ndarray, y_pred: np.ndarray) -> float:
-    return np.sqrt(np.mean((y_true - y_pred) ** 2))
+    return float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
 
 
 def main():
@@ -101,14 +101,14 @@ def main():
     max_err_dft = np.max(np.abs(X_dft - X_ref))
     max_err_fft = np.max(np.abs(X_fft - X_ref))
     print(
-        f"Fourier Transform referenсe match:\n"
+        f"Fourier Transform reference match:\n"
         f"  dft_matrix: {np.allclose(X_dft, X_ref)}\n"
         f"  dft_matrix max error: {max_err_dft:.2e}\n"
         f"  fft_recursive: {np.allclose(X_fft, X_ref)}\n"
         f"  fft_recursive max error: {max_err_fft:.2e}"
     )
     N_bench = 1024
-    runs = 10
+    runs = 50
     x_bench = rng.normal(0.0, 1.0, N_bench)
     t_dft = timeit.timeit(lambda: dft_matrix(x_bench), number=runs) / runs * 1000
     t_fft = timeit.timeit(lambda: fft_recursive(x_bench), number=runs) / runs * 1000
@@ -148,7 +148,7 @@ def main():
     axes['top'].set_xlabel('Час t, с')
     axes['top'].set_ylabel('Напруга U, В')
     axes['top'].plot(
-        t, x, ".", 
+        t_loaded, x_loaded, ".", 
         color="gray", markersize=6, alpha=0.6, zorder=1, 
         label="Вхідний сигнал (з шумом)"
     )
@@ -165,7 +165,7 @@ def main():
     axes['top'].plot(
         t, x_opt, 
         color="k", linewidth=2, alpha=0.9, zorder=4, 
-        label=f"M_opt = {M_opt} (RMSE= {rmse_opt:.2f} В)"
+        label=f"M_opt = {M_opt} (RMSE = {rmse_opt:.2f} В)"
     )
     axes['top'].legend(loc="lower left")
 
@@ -177,9 +177,9 @@ def main():
     amplitudes = np.abs(X_fft[:half]) / N
     amplitudes[1:-1] *= 2
 
-    #Гравій амплітудного спектру
+    #Графік амплітудного спектру
     axes['left'].set_title(f'Амплітудний спектр сигналу (0 - {int(fs / 2)} Гц)')
-    axes['left'].set_xlim(0, fs / 2)
+    axes['left'].set_xlim(-1, fs / 2 + 1)
     axes['left'].set_xlabel("Частота f, Гц")
     axes['left'].set_ylabel("Амплітуда A, В")
     axes['left'].bar(
@@ -202,9 +202,10 @@ def main():
         color="k",
     )
     info_text = (
-        f"Верифікація та швидкодія (N = {N_bench}):\n"
+        f"Верифікація (N = {N}):\n"
         f" - Збіг ДПФ з np.fft.fft: {np.allclose(X_dft, X_ref)}\n"
         f" - Збіг ШПФ з np.fft.fft: {np.allclose(X_fft, X_ref)}\n"
+        f"Швидкодія (N = {N_bench}):\n"
         f" - Час ДПФ: {t_dft:.1f} мс | ШПФ: {t_fft:.1f} мс\n"
         f" - Прискорення ШПФ: {speedup:.1f}x"
     )
@@ -292,4 +293,5 @@ def main():
     plt.show()
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    main()
