@@ -28,7 +28,7 @@ def dft_matrix(x: np.ndarray) -> np.ndarray:
     return W @ x
 
 
-def idft_approx(X: np.ndarray, M: int) -> np.ndarray:
+def idft_approx(X: np.ndarray, M: int | np.integer) -> np.ndarray:
     """Відновлення дійсного сигналу за першими M гармоніками."""
 
     #Створено нульовий комплексний масив X_trunc такої ж форми, як X
@@ -69,6 +69,10 @@ def fft_recursive(x: np.ndarray) -> np.ndarray:
     return np.concatenate([even + factor * odd, even - factor * odd])
 
 
+def calc_rmse(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    return np.sqrt(np.mean((y_true - y_pred) ** 2))
+
+
 def main():
     #Масив часу
     t = np.linspace(0, T, N, endpoint=False)
@@ -90,6 +94,7 @@ def main():
         f"  x: shape={x_loaded.shape}, dtype={x_loaded.dtype}, match={np.allclose(x, x_loaded)}"
     )
 
+    #Порівняння різних алгоритмів перетворення Фур'є
     X_dft = dft_matrix(x_loaded)
     X_fft = fft_recursive(x_loaded)
     X_ref = np.fft.fft(x_loaded)
@@ -102,7 +107,6 @@ def main():
         f"  fft_recursive: {np.allclose(X_fft, X_ref)}\n"
         f"  fft_recursive max error: {max_err_fft:.2e}"
     )
-
     N_bench = 1024
     runs = 10
     x_bench = rng.normal(0.0, 1.0, N_bench)
@@ -115,6 +119,23 @@ def main():
         f"  fft_recursive exec time: {t_fft:.2f} ms\n"
         f"    speedup: {speedup:.1f}x"
     )
+
+    #Дослідження похибки апроксимації від кількості гармонік (для FFT)
+    M_values = np.arange(1, N // 2 + 1)
+    rmse_values = np.array([calc_rmse(x_loaded, idft_approx(X_fft, m)) for m in M_values])
+    valid_M = M_values[rmse_values <= RMSE_MAX]
+    if valid_M.size > 0:
+        M_opt = valid_M[0]
+    else:
+        raise ValueError('Не знайдено оптимальну кількість гармонік')
+    x_m1 = idft_approx(X_fft, M1)
+    rmse_m1 = rmse_values[M1 - 1]
+    x_m2 = idft_approx(X_fft, M2)
+    rmse_m2 = rmse_values[M2 - 1]
+    x_opt = idft_approx(X_fft, M_opt)
+    rmse_opt = rmse_values[M_opt - 1]
+
+
     
 
 
