@@ -136,7 +136,160 @@ def main():
     rmse_opt = rmse_values[M_opt - 1]
 
 
+    #Створення графіків
+    fig, axes = plt.subplot_mosaic([['top', 'top'],
+                                    ['left', 'innerA'],
+                                    ['left', 'innerB']], 
+                                    layout='constrained')
+    fig.suptitle('Спектральний аналіз', fontweight="bold")
+
+    #Графік вихідного сигналу та апроксимацій
+    axes['top'].set_title("Часова область: вхідний сигнал та апроксимація рядом Фур'є")
+    axes['top'].set_xlabel('Час t, с')
+    axes['top'].set_ylabel('Напруга U, В')
+    axes['top'].plot(
+        t, x, ".", 
+        color="gray", markersize=6, alpha=0.6, zorder=1, 
+        label="Вхідний сигнал (з шумом)"
+    )
+    axes['top'].plot(
+        t, x_m1, "--", 
+        color="y", alpha=0.5, zorder=2, 
+        label=f"M1 = {M1} (RMSE = {rmse_m1:.2f} В)"
+    )
+    axes['top'].plot(
+        t, x_m2, "-.", 
+        color="b", alpha=0.5, zorder=3, 
+        label=f"M2 = {M2} (RMSE = {rmse_m2:.2f} В)"
+    )
+    axes['top'].plot(
+        t, x_opt, 
+        color="k", linewidth=2, alpha=0.9, zorder=4, 
+        label=f"M_opt = {M_opt} (RMSE= {rmse_opt:.2f} В)"
+    )
+    axes['top'].legend(loc="lower left")
+
+
+    #Визначення частот та амплітуд
+    fs = N / T
+    half = N // 2 + 1
+    freqs = np.arange(half) * fs / N
+    amplitudes = np.abs(X_fft[:half]) / N
+    amplitudes[1:-1] *= 2
+
+    #Гравій амплітудного спектру
+    axes['left'].set_title(f'Амплітудний спектр сигналу (0 - {int(fs / 2)} Гц)')
+    axes['left'].set_xlim(0, fs / 2)
+    axes['left'].set_xlabel("Частота f, Гц")
+    axes['left'].set_ylabel("Амплітуда A, В")
+    axes['left'].bar(
+        freqs, amplitudes, 
+        width=0.8, color="g", edgecolor="k", linewidth=0.5
+    )
+
+    #Пошук основної гармоніки та її амплітуди
+    main_idx = np.argmax(amplitudes[1:]) + 1
+    f_main = freqs[main_idx]
+    a_main = amplitudes[main_idx]
+
+    #Анотація до основної частоти
+    axes['left'].annotate(
+        f"f1 = {f_main:.0f} Гц\n(A = {a_main:.2f} В)",
+        xy=(f_main, a_main),
+        xytext=(f_main + 12, a_main * 0.92),
+        arrowprops=dict(arrowstyle="->", color="k", lw=1.5),
+        fontweight="bold",
+        color="k",
+    )
+    info_text = (
+        f"Верифікація та швидкодія (N = {N_bench}):\n"
+        f" - Збіг ДПФ з np.fft.fft: {np.allclose(X_dft, X_ref)}\n"
+        f" - Збіг ШПФ з np.fft.fft: {np.allclose(X_fft, X_ref)}\n"
+        f" - Час ДПФ: {t_dft:.1f} мс | ШПФ: {t_fft:.1f} мс\n"
+        f" - Прискорення ШПФ: {speedup:.1f}x"
+    )
+    axes["left"].text(
+        0.97, 0.96, info_text,
+        #Відлік у відносні координати рамки графіка
+        transform=axes["left"].transAxes, 
+        horizontalalignment="right", verticalalignment="top", multialignment="left",
+        #Оформлення рамки
+        bbox=dict(boxstyle="round,pad=0.4", facecolor="white", edgecolor="b", alpha=0.6),
+    )
+
     
+    #Графік залежності похибки RMSE від кількості гармонік
+    axes['innerA'].set_title('Похибка апроксимації залежно від кількості гармонік')
+    axes['innerA'].set_xlabel('Кількість гармонік M')
+    axes['innerA'].set_ylabel('RMSE, В (log)')
+    axes['innerA'].set_yscale('log')
+
+    #Крива похибки RMSE(M)
+    axes['innerA'].plot(
+        M_values, rmse_values,
+        color="b", linewidth=1.8, zorder=2,
+        label="RMSE(M)"
+    )
+
+    #Горизонтальна лінія порогового рівня RMSE_MAX
+    axes['innerA'].axhline(
+        RMSE_MAX,
+        color="r", linestyle="--", linewidth=1.5, zorder=1,
+        label=f"Поріг ({RMSE_MAX:.2f} В)"
+    )
+
+    #Точка оптимальної кількості гармонік M_opt
+    axes['innerA'].plot(
+        M_opt, rmse_opt, "o",
+        color="r", markersize=6, zorder=3
+    )
+
+    #Анотація оптимальної точки M_opt
+    axes['innerA'].annotate(
+        f"M_opt = {M_opt}\n(RMSE = {rmse_opt:.4f} В)",
+        xy=(M_opt, rmse_opt),
+        xytext=(15, -60),
+        #змінює точку відліку на xy
+        textcoords="offset points",
+        arrowprops=dict(arrowstyle="->", color="k", lw=1.5),
+        fontweight="bold",
+        color="k",
+    )
+
+    axes['innerA'].legend(loc="lower left")
+
+
+    #Обчислення залишків апроксимації та їх стандартного відхилення
+    e = x_loaded - x_opt
+    sigma_e = np.std(e)
+
+    #Графік розподілу залишків
+    axes['innerB'].set_title(f'Розподіл залишків при M_opt = {M_opt}')
+    axes['innerB'].set_xlabel('Залишок e, В')
+    axes['innerB'].set_ylabel('Щільність')
+
+    #Гістограма залишків
+    axes['innerB'].hist(
+        e, bins=18, density=True,
+        color="b", edgecolor="w", alpha=0.75, zorder=1,
+        label="Залишки e"
+    )
+
+    #Теоретична крива нормального розподілу N(0, sigma_e^2)
+    e_grid = np.linspace(e.min() - 0.05, e.max() + 0.05, 200)
+    #Функція густини ймовірності
+    pdf = (1.0 / (sigma_e * np.sqrt(2 * np.pi))) * np.exp(-0.5 * (e_grid / sigma_e) ** 2)
+    axes['innerB'].plot(
+        e_grid, pdf,
+        color="r", linewidth=2, zorder=2,
+        label=f"N(0, {sigma_e:.2f}²)"
+    )
+
+    axes['innerB'].legend(loc="upper right")
+
+    #Збереження та відображення графіків
+    fig.savefig("fourier_analysis_report.png", dpi=300, bbox_inches="tight")
+    plt.show()
 
 
 if __name__ == "__main__": main()
