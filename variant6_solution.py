@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import timeit
 
 # Глобальні налаштування стилю звіту
 plt.rcParams["figure.figsize"] = (12.5, 8.5)
@@ -50,9 +51,22 @@ def idft_approx(X: np.ndarray, M: int) -> np.ndarray:
 
 def fft_recursive(x: np.ndarray) -> np.ndarray:
     """Рекурсивний алгоритм ШПФ (Кулі — Тьюкі) для N = 2^p."""
-    # TODO: Реалізувати базовий випадок (N <= 1) та рекурсивне розбиття на x[::2] і
-    # x[1::2]
-    pass
+
+    #Перевірка розміру вхідного масиву
+    N = x.size
+    if (N & (N-1) != 0) or N == 0:
+        raise ValueError("Довжина масиву має бути степенем двійки!")
+
+    #Реалізувано базовий випадок та рекурсивне розбиття на парні і непарні елементи
+    if N <= 1:
+        return x.astype(np.complex128)
+    
+    even = fft_recursive(x[::2])
+    odd = fft_recursive(x[1::2])
+    factor = np.exp(-2j * np.pi * np.arange(N // 2) / N)
+
+    #Об'єднуємо результат з поправкою на "зсув"
+    return np.concatenate([even + factor * odd, even - factor * odd])
 
 
 def main():
@@ -70,13 +84,38 @@ def main():
     with np.load("signal_data.npz") as data: 
         t_loaded = data["t"]
         x_loaded = data["x"]
+    print(
+        f"'signal_data.npz'\n"
+        f"  t: shape={t_loaded.shape}, dtype={t_loaded.dtype}, match={np.allclose(t, t_loaded)}\n"
+        f"  x: shape={x_loaded.shape}, dtype={x_loaded.dtype}, match={np.allclose(x, x_loaded)}"
+    )
 
-        print(
-            f"'signal_data.npz'\n"
-            f"  t: shape={t_loaded.shape}, dtype={t_loaded.dtype}, match={np.allclose(t, t_loaded)}\n"
-            f"  x: shape={x_loaded.shape}, dtype={x_loaded.dtype}, match={np.allclose(x, x_loaded)}"
-        )
+    X_dft = dft_matrix(x_loaded)
+    X_fft = fft_recursive(x_loaded)
+    X_ref = np.fft.fft(x_loaded)
+    max_err_dft = np.max(np.abs(X_dft - X_ref))
+    max_err_fft = np.max(np.abs(X_fft - X_ref))
+    print(
+        f"Fourier Transform referenсe match:\n"
+        f"  dft_matrix: {np.allclose(X_dft, X_ref)}\n"
+        f"  dft_matrix max error: {max_err_dft:.2e}\n"
+        f"  fft_recursive: {np.allclose(X_fft, X_ref)}\n"
+        f"  fft_recursive max error: {max_err_fft:.2e}"
+    )
 
+    N_bench = 1024
+    runs = 10
+    x_bench = rng.normal(0.0, 1.0, N_bench)
+    t_dft = timeit.timeit(lambda: dft_matrix(x_bench), number=runs) / runs * 1000
+    t_fft = timeit.timeit(lambda: fft_recursive(x_bench), number=runs) / runs * 1000
+    speedup = t_dft / t_fft
+    print(
+        f"Speed benchmark:\n"
+        f"  dft_matrix exec time: {t_dft:.2f} ms\n"
+        f"  fft_recursive exec time: {t_fft:.2f} ms\n"
+        f"    speedup: {speedup:.1f}x"
+    )
+    
 
 
 if __name__ == "__main__": main()
